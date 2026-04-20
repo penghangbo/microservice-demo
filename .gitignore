@@ -1,0 +1,16 @@
+# ===================== Java 编译产物 =====================
+*.class
+*.jar
+*.war
+*.ear
+target/
+build/
+bin/
+out/
+
+# ===================== Maven / Gradle =====================
+.mvn/
+.gradle/
+.project
+.classpath
+.settings/

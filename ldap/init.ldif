@@ -1,0 +1,48 @@
+# LDAP 初始化脚本 - 通过 phpldapadmin 或 ldapadd 执行
+# 预置用户:
+#   ldap_user_1   (密码: ldap_user_1)   -> USER
+#   ldap_editor_1 (密码: ldap_editor_1) -> EDITOR
+#   ldap_adm_1    (密码: ldap_adm_1)    -> PRODUCT_ADMIN
+
+# 此脚本会在 Docker 容器启动后自动执行
+# 通过 docker-entrypoint 扩展
+
+dn: ou=users,dc=demo,dc=org
+objectClass: organizationalUnit
+ou: users
+
+dn: uid=ldap_user_1,ou=users,dc=demo,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+uid: ldap_user_1
+cn: LDAP User
+sn: User
+userPassword: ldap_user_1
+uidNumber: 1001
+gidNumber: 1001
+homeDirectory: /home/ldap_user_1
+
+dn: uid=ldap_editor_1,ou=users,dc=demo,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+uid: ldap_editor_1
+cn: LDAP Editor
+sn: Editor
+userPassword: ldap_editor_1
+uidNumber: 1002
+gidNumber: 1002
+homeDirectory: /home/ldap_editor_1
+
+dn: uid=ldap_adm_1,ou=users,dc=demo,dc=org
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+uid: ldap_adm_1
+cn: LDAP Admin
+sn: Admin
+userPassword: ldap_adm_1
+uidNumber: 1003
+gidNumber: 1003
+homeDirectory: /home/ldap_adm_1

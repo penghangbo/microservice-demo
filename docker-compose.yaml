@@ -1,0 +1,166 @@
+version: '3.8'
+
+services:
+  # ===================== 基础设施 =====================
+
+  mysql:
+    image: mysql:8.0
+    container_name: demo-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: demo_db
+    command: --default-authentication-plugin=mysql_native_password
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - demo-network
+
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: demo-nacos
+    environment:
+      MODE: standalone
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mysql
+      MYSQL_SERVICE_PORT: 3306
+      MYSQL_SERVICE_DB_NAME: nacos_config
+      MYSQL_SERVICE_USER: root
+      MYSQL_SERVICE_PASSWORD: root123
+      MYSQL_SERVICE_PARAM: allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Shanghai
+      NACOS_AUTH_ENABLE: false
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    depends_on:
+      mysql:
+        condition: service_started
+    restart: always
+    volumes:
+      - nacos-data:/home/nacos/data
+    healthcheck:
+      test: [ "CMD", "curl", "-sf", "http://localhost:8848/nacos/" ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - demo-network
+
+  ldap:
+    image: osixia/openldap:1.5.0
+    container_name: demo-ldap
+    environment:
+      LDAP_DOMAIN: demo.org
+      LDAP_ADMIN_PASSWORD: admin123
+      LDAP_ORGANISATION: Demo Inc.
+      LDAP_REMOVE_CONFIG_AFTER_SETUP: "false"
+      LDAP_BASE_DN: dc=demo,dc=org
+      LDAP_USERS: ldap_user_1,ldap_editor_1,ldap_adm_1
+      LDAP_USER_PASSWORDS: ldap_user_1,ldap_editor_1,ldap_adm_1
+    ports:
+      - "389:389"
+    # 使用环境变量配置而不是文件挂载，避免Windows文件锁问题
+    # volumes:
+    #   - ./ldap/init.ldif:/container/service/slapd/assets/config/bootstrap/ldif/50-bootstrap.ldif
+    healthcheck:
+      test: ["CMD", "ldapsearch", "-x", "-H", "ldap://localhost", "-b", "dc=demo,dc=org"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - demo-network
+
+  phpldapadmin:
+    image: osixia/phpldapadmin:0.9.0
+    container_name: demo-phpldapadmin
+    environment:
+      PHPLDAPADMIN_LDAP_HOSTS: ldap
+      PHPLDAPADMIN_LDAP_BIND_ID: "cn=admin,dc=demo,dc=org"
+      PHPLDAPADMIN_LDAP_BASE_DN: "dc=demo,dc=org"
+    ports:
+      - "6443:443"
+    depends_on:
+      - ldap
+    networks:
+      - demo-network
+
+  # ===================== 微服务 =====================
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: demo-gateway
+    ports:
+      - "7573:7573"
+    environment:
+      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR=nacos:8848
+      - SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR=nacos:8848
+    depends_on:
+      nacos:
+        condition: service_healthy
+    networks:
+      - demo-network
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    container_name: demo-auth
+    environment:
+      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR=nacos:8848
+      - SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR=nacos:8848
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/demo_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root123
+      - SPRING_LDAP_URLS=ldap://ldap:389
+      - SPRING_LDAP_BASE=dc=demo,dc=org
+      - SPRING_LDAP_USERNAME=cn=admin,dc=demo,dc=org
+      - SPRING_LDAP_PASSWORD=admin123
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET}
+      - GITHUB_REDIRECT_URI=http://localhost:7573/auth/github/callback
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks:
+      - demo-network
+
+  product-service:
+    build:
+      context: .
+      dockerfile: product-service/Dockerfile
+    container_name: demo-product
+    environment:
+      - SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR=nacos:8848
+      - SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR=nacos:8848
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/demo_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root123
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks:
+      - demo-network
+
+volumes:
+  mysql-data:
+  nacos-data:
+
+networks:
+  demo-network:
+    driver: bridge

@@ -1,0 +1,50 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/demo_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:root123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  ldap:
+    urls: ${SPRING_LDAP_URLS:ldap://localhost:389}
+    base: ${SPRING_LDAP_BASE:dc=demo,dc=org}
+    username: ${SPRING_LDAP_USERNAME:cn=admin,dc=demo,dc=org}
+    password: ${SPRING_LDAP_PASSWORD:admin123}
+    authentication: simple
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR:localhost:8848}
+        namespace: public
+      config:
+        server-addr: ${SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR:localhost:8848}
+        namespace: public
+        import-check:
+          enabled: false
+        file-extension: yaml
+
+# GitHub OAuth2 配置（手动流程，不使用 Spring Security OAuth2）
+github:
+  client-id: ${GITHUB_CLIENT_ID:your-github-client-id}
+  client-secret: ${GITHUB_CLIENT_SECRET:your-github-client-secret}
+  redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:7573/auth/github/callback}
+
+# JWT 配置
+jwt:
+  secret: dGhpcyBpcyBhIHNlY3JldCBrZXkgZm9yIGp3dCBkZW1vIHdoaWNoIGlzIGxvbmcgZW5vdWdo
+  expiration: 86400000
+
+logging:
+  level:
+    com.demo: DEBUG
+    org.springframework.ldap: DEBUG
+    org.springframework.security: DEBUG
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true

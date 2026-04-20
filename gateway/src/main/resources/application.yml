@@ -1,0 +1,76 @@
+server:
+  port: 7573
+
+spring:
+  application:
+    name: gateway
+
+  # API 网关路由配置
+  cloud:
+    gateway:
+      # 全局 CORS 配置
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "*"
+            allowed-methods: "*"
+            allowed-headers: "*"
+            exposed-headers: "*"
+
+      # 默认过滤器配置
+      default-filters:
+        - PreserveHostHeader=true
+
+      # 路由规则
+      routes:
+        # 认证服务路由（精确匹配 /auth/** 和 /index.html）
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/auth/**
+        - id: auth-service-index
+          uri: lb://auth-service
+          predicates:
+            - Path=/index.html
+
+        # 产品服务路由
+        - id: product-service
+          uri: lb://product-service
+          predicates:
+            - Path=/api/products/**
+          filters:
+            - StripPrefix=0
+
+        # 登录页面（根路径）
+        - id: login-page
+          uri: lb://auth-service
+          predicates:
+            - Path=/
+
+      # 服务发现定位器
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+    # Nacos 配置
+    nacos:
+      discovery:
+        server-addr: ${SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR:localhost:8848}
+        namespace: public
+      config:
+        server-addr: ${SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR:localhost:8848}
+        namespace: public
+        import-check:
+          enabled: false
+        file-extension: yaml
+
+# JWT 配置
+jwt:
+  secret: dGhpcyBpcyBhIHNlY3JldCBrZXkgZm9yIGp3dCBkZW1vIHdoaWNoIGlzIGxvbmcgZW5vdWdo
+  expiration: 86400000
+
+logging:
+  level:
+    com.demo: DEBUG
+    org.springframework.cloud.gateway: DEBUG

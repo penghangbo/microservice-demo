@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: product-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${SPRING_CLOUD_NACOS_DISCOVERY_SERVER-ADDR:localhost:8848}
+      config:
+        server-addr: ${SPRING_CLOUD_NACOS_CONFIG_SERVER-ADDR:localhost:8848}
+        import-check:
+          enabled: false
